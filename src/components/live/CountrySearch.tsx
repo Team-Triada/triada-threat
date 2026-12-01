@@ -15,13 +15,7 @@ export default function CountrySearch({ onSelectCountry }: { onSelectCountry: (c
       <input
         type="search"
         value={q}
-        onChange={(e) => {
-          const v = e.target.value;
-          setQ(v);
-          // Jump straight to the country once the text matches exactly one country.
-          const r = searchCountries(v);
-          if (r.length === 1 || (r[0] && r[0].name.toLowerCase() === v.trim().toLowerCase())) onSelectCountry(r[0].code);
-        }}
+        onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && results[0]) pick(results[0].code);
           if (e.key === "Escape") setQ("");

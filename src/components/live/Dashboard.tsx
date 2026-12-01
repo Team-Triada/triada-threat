@@ -157,7 +157,7 @@ export default function Dashboard({ initial }: { initial: ThreatSnapshot | null 
         ))}
       </div>
 
-      <div inert={covered} className="absolute z-20 -translate-x-1/2 top-[calc(var(--hdr)+8px)] left-[var(--gx)] w-[min(300px,calc(var(--gmin)-1.5rem))]">
+      <div className="absolute z-20 -translate-x-1/2 top-[calc(var(--hdr)+8px)] left-[var(--gx)] w-[min(300px,calc(var(--gmin)-1.5rem))]">
         <CountrySearch onSelectCountry={selectCountry} />
       </div>
 
