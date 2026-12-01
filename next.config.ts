@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   // Lets browsers and Lighthouse map the shipped bundle back to source.
   productionBrowserSourceMaps: true,
   // Inline the (small) stylesheet so it does not block first paint.
-  experimental: { inlineCss: true },
+  experimental: { inlineCss: true, agentUpgrade: 'security' },
   async headers() {
     const longCache = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }];
     return [
