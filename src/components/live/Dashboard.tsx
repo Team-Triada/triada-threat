@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import LiveHeader from "@/components/live/LiveHeader";
 import LiveStream from "@/components/live/LiveStream";
 import MapLegend from "@/components/live/MapLegend";
+import CountrySearch from "@/components/live/CountrySearch";
 import StatsBar from "@/components/live/StatsBar";
 import PulsePanel from "@/components/live/PulsePanel";
 import SheetGrip, { useSheetDrag, type Snap } from "@/components/live/SheetGrip";
@@ -154,6 +155,10 @@ export default function Dashboard({ initial }: { initial: ThreatSnapshot | null 
             {t.id === "stream" && snapshot ? <span className="ml-1.5 text-[11px] tabular-nums text-[var(--muted-foreground)]">{snapshot.events.length}</span> : null}
           </button>
         ))}
+      </div>
+
+      <div inert={covered} className="absolute z-20 -translate-x-1/2 top-[calc(var(--hdr)+8px)] left-[var(--gx)] w-[min(300px,calc(var(--gmin)-1.5rem))]">
+        <CountrySearch onSelectCountry={selectCountry} />
       </div>
 
       <MapLegend />

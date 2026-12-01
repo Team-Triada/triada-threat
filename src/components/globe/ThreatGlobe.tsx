@@ -13,7 +13,7 @@ import { countryAt, isoOf, type CountryFeature } from "./country-geometry";
 
 type GlobePoint = {
   id: string;
-  kind: "country" | "c2" | "scan";
+  kind: "country" | "c2" | "scan" | "mark";
   lat: number;
   lng: number;
   count: number;
@@ -50,10 +50,10 @@ const DAY = 86400_000;
 const RENDERER_CONFIG = { antialias: true, alpha: true, powerPreference: "high-performance" as const };
 const SIDE_COLOR = () => "rgba(0,0,0,0)";
 const POINT_COLOR = (d: GlobePoint) => d.color;
-const POINT_RADIUS = (d: GlobePoint) => (d.kind === "scan" ? 0.18 + d.count * 0.02 : 0.3);
+const POINT_RADIUS = (d: GlobePoint) => (d.kind === "mark" ? 0.7 : d.kind === "scan" ? 0.18 + d.count * 0.02 : 0.3);
 const POINT_LABEL = (d: GlobePoint) => `<div style="font-family:Inter,sans-serif;font-size:12px;padding:2px 0">${d.label}</div>`;
-const RING_COLOR = (d: { fresh: boolean }) => (t: number) => `rgba(255,${d.fresh ? 60 : 140},60,${1 - t})`;
-const RING_RADIUS = (d: { fresh: boolean }) => (d.fresh ? 6 : 3.5);
+const RING_COLOR = (d: { fresh: boolean; mark?: boolean }) => (t: number) => (d.mark ? `rgba(25,211,197,${1 - t})` : `rgba(255,${d.fresh ? 60 : 140},60,${1 - t})`);
+const RING_RADIUS = (d: { fresh: boolean; mark?: boolean }) => (d.mark ? 8 : d.fresh ? 6 : 3.5);
 const ARC_COLOR = () => ["rgba(255,200,80,0.95)", "rgba(255,60,60,0.9)"];
 const ARC_LABEL = (d: Arc) => d.label;
 // Stable object identity per arc/ring (same reason). Bounded by the ~100 victims
@@ -323,8 +323,12 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
         });
       }
     }
+    const m = country(selectedCode);
+    if (m && selectedCode) {
+      out.push({ id: `mark:${selectedCode}`, kind: "mark", lat: m.lat, lng: m.lng, count: 1, code: selectedCode, color: "#ffffff", label: `<b>${esc(m.name)}</b><br/>Selected country` });
+    }
     return out;
-  }, [c2, scanners, showC2, showScan]);
+  }, [c2, scanners, showC2, showScan, selectedCode]);
 
   // Strike replay: last 24h of claims, oldest first, a few at a time. Each one pings its country,
   // plus an arc if the gang has a known home country. New claims go first.
@@ -379,7 +383,9 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
   }, [active]);
 
   const rings = useMemo(() => {
-    const out: { lat: number; lng: number; fresh: boolean }[] = [];
+    const out: { lat: number; lng: number; fresh: boolean; mark?: boolean }[] = [];
+    const m = country(selectedCode);
+    if (m) out.push({ lat: m.lat, lng: m.lng, fresh: false, mark: true });
     for (const v of active) {
       let ring = RING_CACHE.get(v.id);
       if (!ring) {
@@ -391,7 +397,7 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
       out.push(ring);
     }
     return out;
-  }, [active, freshIds]);
+  }, [active, freshIds, selectedCode]);
 
   useEffect(() => {
     const g = globeRef.current;

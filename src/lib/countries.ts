@@ -18,3 +18,14 @@ export function jitter(seed: string, spread: number): number {
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
   return ((Math.abs(h) % 10000) / 10000 - 0.5) * 2 * spread;
 }
+
+// Search every known country by name or ISO code (used by the country search box).
+export function searchCountries(query: string, limit = 8): { code: string; name: string }[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const hits = Object.entries(C)
+    .filter(([code, c]) => c.name.toLowerCase().includes(q) || code.toLowerCase() === q)
+    .map(([code, c]) => ({ code, name: c.name, starts: c.name.toLowerCase().startsWith(q) || code.toLowerCase() === q }));
+  hits.sort((a, b) => Number(b.starts) - Number(a.starts) || a.name.localeCompare(b.name));
+  return hits.slice(0, limit).map(({ code, name }) => ({ code, name }));
+}

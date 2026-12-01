@@ -70,7 +70,7 @@ export default function LiveStream({
             type="search"
             value={filter.query}
             onChange={(e) => set({ query: e.target.value })}
-            placeholder="Search CVE, group, victim, country…"
+            placeholder="Search CVE, group, victim…"
             aria-label="Search the live threat stream"
             autoComplete="off"
             spellCheck={false}
