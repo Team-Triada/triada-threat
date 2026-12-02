@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
     Vary: "Accept-Encoding",
   };
-  if (request.headers.get("accept-encoding")?.includes("gzip")) {
+  if (process.env.NODE_ENV === "production" && request.headers.get("accept-encoding")?.includes("gzip")) {
     const gz = new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"));
     return new Response(gz, { headers: { ...headers, "Content-Encoding": "gzip" } });
   }
