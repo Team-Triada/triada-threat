@@ -51,6 +51,7 @@ const RENDERER_CONFIG = { antialias: true, alpha: true, powerPreference: "high-p
 const SIDE_COLOR = () => "rgba(0,0,0,0)";
 const POINT_COLOR = (d: GlobePoint) => d.color;
 const POINT_RADIUS = (d: GlobePoint) => (d.kind === "mark" ? 0.7 : d.kind === "scan" ? 0.18 + d.count * 0.02 : 0.3);
+const POINT_ALTITUDE = (d: GlobePoint) => (d.kind === "mark" ? 0.05 : 0.012);
 const POINT_LABEL = (d: GlobePoint) => `<div style="font-family:Inter,sans-serif;font-size:12px;padding:2px 0">${d.label}</div>`;
 const RING_COLOR = (d: { fresh: boolean; mark?: boolean }) => (t: number) => (d.mark ? `rgba(25,211,197,${1 - t})` : `rgba(255,${d.fresh ? 60 : 140},60,${1 - t})`);
 const RING_RADIUS = (d: { fresh: boolean; mark?: boolean }) => (d.mark ? 8 : d.fresh ? 6 : 3.5);
@@ -461,7 +462,7 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
           pointLat="lat"
           pointLng="lng"
           pointColor={POINT_COLOR}
-          pointAltitude={0.012}
+          pointAltitude={POINT_ALTITUDE}
           pointRadius={POINT_RADIUS}
           pointLabel={POINT_LABEL}
           ringsData={rings}
