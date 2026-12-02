@@ -6,7 +6,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data: https://images.ransomware.live",
+  "img-src 'self' blob: data: https://images.ransomware.live https://*.basemaps.cartocdn.com",
   "media-src 'none'",
   "connect-src 'self'",
   "font-src 'self' data:",
