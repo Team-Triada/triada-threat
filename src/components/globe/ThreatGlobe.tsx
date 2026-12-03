@@ -45,11 +45,20 @@ type Props = {
 const LAND_URL = "/geo/countries.geojson";
 const DAY = 86400_000;
 
+// Street-map tiles (CARTO dark basemap, OpenStreetMap data) fade in once the camera is close.
+const TILE_URL = (x: number, y: number, l: number) => `https://${"abcd"[(x + y) % 4]}.basemaps.cartocdn.com/dark_all/${l}/${x}/${y}@2x.png`;
+const ZOOM_ON = 0.75; // camera altitude (globe radii) below which the street map is shown
+const ZOOM_OFF = 0.95;
+
 // Static accessors and config. Module-level so react-globe.gl sees stable function
 // and object identities across renders and does not rebuild its scene.
 const RENDERER_CONFIG = { antialias: true, alpha: true, powerPreference: "high-performance" as const };
 const SIDE_COLOR = () => "rgba(0,0,0,0)";
 const POINT_COLOR = (d: GlobePoint) => d.color;
+const PLACE_COLOR = (d: { color: string }) => d.color;
+const POINT_RADIUS_NEAR = (d: GlobePoint) => (d.kind === "mark" ? 0.06 : d.kind === "scan" ? 0.03 : 0.05);
+const POINT_ALTITUDE_NEAR = () => 0.002;
+const RING_RADIUS_NEAR = (d: { fresh: boolean; mark?: boolean }) => (d.mark ? 0.5 : 0.12);
 const POINT_RADIUS = (d: GlobePoint) => (d.kind === "mark" ? 0.7 : d.kind === "scan" ? 0.18 + d.count * 0.02 : 0.3);
 const POINT_ALTITUDE = (d: GlobePoint) => (d.kind === "mark" ? 0.05 : 0.012);
 const POINT_LABEL = (d: GlobePoint) => `<div style="font-family:Inter,sans-serif;font-size:12px;padding:2px 0">${d.label}</div>`;
@@ -74,6 +83,7 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
   // so draw on demand there.
   const [lowPower, setLowPower] = useState(false);
   const lowPowerRef = useRef(false);
+  const [zoomed, setZoomed] = useState(false);
 
   const [failed, setFailed] = useState<string | null>(null);
   const now = useNow(60_000);
@@ -149,8 +159,9 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
     c.staticMoving = false;
     c.dynamicDampingFactor = 0.07;
     c.rotateSpeed = 0.7;
+    c.baseRotateSpeed = 0.7;
     c.zoomSpeed = 0.45;
-    c.minDistance = 150;
+    c.minDistance = 101.5;
     c.maxDistance = 500;
     g.renderer().setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio || 1, window.innerWidth < 1280 ? 1.25 : 1.5));
     const narrow = window.innerWidth < 1280;
@@ -262,6 +273,11 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
       const n = iso ? victimCounts.get(iso) ?? 0 : 0;
       // Selected: keep the data colour family but lift it; the white border
       // and raised altitude carry the "selected" signal.
+      if (zoomed) {
+        if (iso && iso === selectedCode) return "rgba(120,170,255,0.12)";
+        if (iso && iso === hover) return "rgba(255,255,255,0.08)";
+        return n ? "rgba(255,110,50,0.14)" : "rgba(0,0,0,0)";
+      }
       if (iso && iso === selectedCode) return n ? "rgba(255,110,80,0.95)" : "rgba(120,170,255,0.55)";
       if (iso && iso === hover) return "rgba(255,255,255,0.3)";
       if (n === 0) {
@@ -271,13 +287,20 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
       const t = Math.min(1, n / 12);
       return `rgba(255,${Math.round(150 - 90 * t)},50,${0.35 + 0.5 * t})`;
     },
-    [hover, selectedCode, victimCounts, showNews, newsCounts]
+    [hover, selectedCode, victimCounts, showNews, newsCounts, zoomed]
   );
   const strokeColor = useCallback(
     (f: CountryFeature) => (selectedCode && isoOf(f) === selectedCode ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.22)"),
     [selectedCode]
   );
-  const altitude = useCallback((f: CountryFeature) => (selectedCode && isoOf(f) === selectedCode ? 0.03 : 0.012), [selectedCode]);
+  const altitude = useCallback((f: CountryFeature) => (selectedCode && isoOf(f) === selectedCode && !zoomed ? 0.03 : 0.012), [selectedCode, zoomed]);
+  const onZoom = useCallback((pov: { altitude: number }) => {
+    const a = pov.altitude;
+    setZoomed((z) => (z ? a < ZOOM_OFF : a < ZOOM_ON));
+    // Slow the drag as we zoom in so panning a street map stays controllable.
+    const c = globeRef.current?.controls();
+    if (c) c.rotateSpeed = Math.max(0.05, 0.7 * Math.min(1, a / 1.5));
+  }, []);
   const polyLabel = useCallback(
     (f: CountryFeature) => {
       const iso = isoOf(f);
@@ -383,6 +406,19 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
     return out;
   }, [active]);
 
+  // Specific places (cities of C2 servers / scanners, plus the searched country) appear only when
+  // zoomed in. Ransomware, KEV and news only carry a country, so they stay country-level.
+  const places = useMemo(() => {
+    if (!zoomed) return [];
+    const out: { lat: number; lng: number; text: string; color: string }[] = [];
+    for (const p of points) {
+      const name = p.kind === "mark" ? p.label.replace(/<br\/>.*$/, "").replace(/<[^>]+>/g, "") : p.label.split("<br/>").pop()?.replace(/<[^>]+>/g, "") ?? "";
+      if (!name.trim()) continue;
+      out.push({ lat: p.lat, lng: p.lng, text: name, color: p.color });
+    }
+    return out;
+  }, [points, zoomed]);
+
   const rings = useMemo(() => {
     const out: { lat: number; lng: number; fresh: boolean; mark?: boolean }[] = [];
     const m = country(selectedCode);
@@ -420,6 +456,11 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
     <div
       ref={wrapRef}
       className="dash-globe absolute inset-x-0 top-[var(--hdr)] bottom-[var(--sheet-g)] xl:bottom-[var(--stats)] touch-none">
+      {zoomed && (
+        <div className="absolute bottom-1 right-2 z-10 pointer-events-none text-[10px] text-[var(--muted-foreground)] opacity-80">
+          © OpenStreetMap contributors © CARTO
+        </div>
+      )}
       {!Globe && (
         <div className="absolute inset-0 grid place-items-center pointer-events-none" aria-live="polite">
           {/* Static stand-in for the globe: same size and glow, no JS cost. */}
@@ -456,18 +497,29 @@ function ThreatGlobe({ victims, c2, scanners, showRansomware, showC2, showScan, 
           pointResolution={6}
           arcCircularResolution={4}
           polygonsTransitionDuration={0}
+          globeTileEngineUrl={zoomed ? TILE_URL : null}
+          onZoom={onZoom}
           polygonLabel={polyLabel}
           onPolygonHover={onPolyHover}
           pointsData={points}
           pointLat="lat"
           pointLng="lng"
           pointColor={POINT_COLOR}
-          pointAltitude={POINT_ALTITUDE}
-          pointRadius={POINT_RADIUS}
+          pointAltitude={zoomed ? POINT_ALTITUDE_NEAR : POINT_ALTITUDE}
+          pointRadius={zoomed ? POINT_RADIUS_NEAR : POINT_RADIUS}
           pointLabel={POINT_LABEL}
+          labelsData={places}
+          labelLat="lat"
+          labelLng="lng"
+          labelText="text"
+          labelColor={PLACE_COLOR}
+          labelSize={0.18}
+          labelDotRadius={0.05}
+          labelAltitude={0.004}
+          labelResolution={2}
           ringsData={rings}
           ringColor={RING_COLOR}
-          ringMaxRadius={RING_RADIUS}
+          ringMaxRadius={zoomed ? RING_RADIUS_NEAR : RING_RADIUS}
           ringPropagationSpeed={2}
           ringRepeatPeriod={1500}
           arcsData={arcs}
